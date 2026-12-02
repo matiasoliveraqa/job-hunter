@@ -68,6 +68,8 @@ class ScannerOrchestrator:
         geo_scope: Optional[str] = None,
         custom_countries: Optional[List[str]] = None,
         work_modes: Optional[List[str]] = None,
+        remote_eligibility: str = "include_unspecified",
+        industry: str = "software_it",
         on_match: Optional[Callable[[JobPosting], Any]] = None,
         on_progress: Optional[Callable[[int, int, str, str], Any]] = None,
         on_error: Optional[Callable[[str, str, str], Any]] = None,
@@ -129,6 +131,8 @@ class ScannerOrchestrator:
                         geo_scope=geo_scope,
                         custom_countries=custom_countries,
                         work_modes=work_modes,
+                        remote_eligibility=remote_eligibility,
+                        industry=industry,
                     )
                     if not allow_captcha:
                         postings = [p for p in postings if not p.has_captcha]

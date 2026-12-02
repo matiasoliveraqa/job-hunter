@@ -7,6 +7,7 @@ import aiohttp
 from src.scanners.base import BaseScanner, format_company_name
 from src.core.models import JobPosting, ATSPlatform
 
+
 class AshbyScanner(BaseScanner):
     def __init__(self):
         super().__init__(ATSPlatform.ASHBY)
@@ -22,6 +23,8 @@ class AshbyScanner(BaseScanner):
         geo_scope: Optional[str] = None,
         custom_countries: Optional[List[str]] = None,
         work_modes: Optional[List[str]] = None,
+        remote_eligibility: str = "include_unspecified",
+        industry: str = "software_it",
     ) -> List[JobPosting]:
         url = f"https://api.ashbyhq.com/posting-api/job-board/{company_slug}"
         postings: List[JobPosting] = []
@@ -38,33 +41,50 @@ class AshbyScanner(BaseScanner):
                     addr_country = ((j.get("address") or {}).get("postalAddress") or {}).get("addressCountry") or ""
                     if addr_country and addr_country.lower() not in loc.lower():
                         loc = f"{loc}, {addr_country}".strip(", ")
+
+                    secondary_locs: List[str] = []
+                    for sl in (j.get("secondaryLocations") or []):
+                        if isinstance(sl, dict):
+                            sl_loc = (sl.get("location") or "").strip()
+                            sl_country = ((sl.get("address") or {}).get("postalAddress") or {}).get("addressCountry") or ""
+                            if sl_country and sl_country.lower() not in sl_loc.lower():
+                                sl_loc = f"{sl_loc}, {sl_country}".strip(", ")
+                            if sl_loc and sl_loc not in secondary_locs:
+                                secondary_locs.append(sl_loc)
+
                     home_lower = [h.lower() for h in (home_terms or []) if h]
-                    if j.get("isRemote") is False and not any(
+                    workplace_type = (j.get("workplaceType") or "").lower()
+                    if j.get("isRemote") is False and workplace_type != "remote" and not any(
                         r in loc.lower() for r in ("remote", "worldwide", "global", *home_lower)
                     ):
                         if not work_modes or ("onsite" not in work_modes and "hybrid" not in work_modes):
                             continue
 
-                    if j.get("isRemote") and "remote" not in loc.lower():
-                        loc = f"{loc} (Remote)".strip()
+                    if (j.get("isRemote") or workplace_type == "remote") and "remote" not in loc.lower():
+                        loc = f"{loc} (Remote)".strip() if loc else "Remote"
 
-                    desc = (
-                        f"{title} "
-                        f"{j.get('descriptionPlain') or ''} "
-                        f"{j.get('descriptionHtml') or ''}"
+                    department_str = " / ".join(
+                        p for p in (j.get("department"), j.get("team")) if p and isinstance(p, str)
                     )
-                    if self.matches_keywords(title, role_keywords) and self.matches_location(
-                        title,
-                        loc,
-                        location_keywords,
-                        description=desc,
-                        home_terms=home_terms,
-                        geo_scope=geo_scope,
-                        custom_countries=custom_countries,
-                        work_modes=work_modes,
+                    raw_body = f"{j.get('descriptionPlain') or ''} {j.get('descriptionHtml') or ''}".strip()
+                    desc = f"{title} {raw_body}"
+
+                    if (
+                        self.matches_keywords(title, role_keywords)
+                        and self.matches_industry(title, department=department_str, description=raw_body, industry=industry)
+                        and self.matches_location(
+                            title,
+                            loc,
+                            location_keywords,
+                            description=raw_body,
+                            home_terms=home_terms,
+                            geo_scope=geo_scope,
+                            custom_countries=custom_countries,
+                            work_modes=work_modes,
+                            remote_eligibility=remote_eligibility,
+                            secondary_locations=secondary_locs,
+                        )
                     ):
-                        if self.has_residency_restriction(desc, location_keywords, home_terms=home_terms):
-                            continue
                         if not self.matches_experience(desc, max_years_experience):
                             continue
 

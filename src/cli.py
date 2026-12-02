@@ -171,6 +171,8 @@ def scan_command(args):
     geo_scope = getattr(args, "geo_scope", None)
     countries = [c.strip() for c in args.countries.split(",")] if getattr(args, "countries", None) else None
     work_modes = [w.strip().lower() for w in args.work_modes.split(",")] if getattr(args, "work_modes", None) else None
+    remote_eligibility = getattr(args, "remote_eligibility", "include_unspecified") or "include_unspecified"
+    industry = getattr(args, "industry", "software_it") or "software_it"
 
     if getattr(args, "stream_json", False):
         def on_match(posting):
@@ -208,6 +210,8 @@ def scan_command(args):
                 geo_scope=geo_scope,
                 custom_countries=countries,
                 work_modes=work_modes,
+                remote_eligibility=remote_eligibility,
+                industry=industry,
                 on_match=on_match,
                 on_progress=on_progress,
                 on_error=on_error,
@@ -239,6 +243,8 @@ def scan_command(args):
         geo_scope=geo_scope,
         custom_countries=countries,
         work_modes=work_modes,
+        remote_eligibility=remote_eligibility,
+        industry=industry,
     ))
 
     table = Table(title=f"Discovered Job Openings ({len(postings)} found)")
@@ -447,6 +453,18 @@ def main():
     scan_parser.add_argument("--geo-scope", choices=["latam", "latam_na", "global"], default=None, help="Geographical scope (latam, latam_na, global)")
     scan_parser.add_argument("--countries", help="Comma-separated custom countries list")
     scan_parser.add_argument("--work-modes", help="Comma-separated work modes: remote,hybrid,onsite")
+    scan_parser.add_argument(
+        "--remote-eligibility",
+        choices=["include_unspecified", "strict"],
+        default="include_unspecified",
+        help="Remote eligibility policy: include_unspecified (default) or strict (confirmed only)",
+    )
+    scan_parser.add_argument(
+        "--industry",
+        choices=["software_it", "all"],
+        default="software_it",
+        help="Industry filter: software_it (default) or all",
+    )
     scan_parser.add_argument("--stream-json", action="store_true", help="Stream progress and matches as JSON lines")
 
     # apply

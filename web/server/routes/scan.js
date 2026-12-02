@@ -43,12 +43,7 @@ export function broadcastScanEvent(evt) {
   }
 }
 
-export function launchScanProcess({ roles, platforms, locations, maxYears, concurrency, allowCaptcha, geoScope, countries, workModes }) {
-  if (activeScanChild) {
-    try { activeScanChild.kill('SIGTERM') } catch {}
-    activeScanChild = null
-  }
-
+export function buildScanCliArgs({ roles, platforms, locations, maxYears, concurrency, allowCaptcha, geoScope, countries, workModes, remoteEligibility, industry } = {}) {
   const args = ['-m', 'src.cli', 'scan', '--stream-json']
   if (Array.isArray(roles) && roles.length) {
     args.push('--roles', roles.join(','))
@@ -77,6 +72,22 @@ export function launchScanProcess({ roles, platforms, locations, maxYears, concu
   if (Array.isArray(workModes) && workModes.length) {
     args.push('--work-modes', workModes.join(','))
   }
+  if (remoteEligibility && ['include_unspecified', 'strict'].includes(String(remoteEligibility))) {
+    args.push('--remote-eligibility', String(remoteEligibility))
+  }
+  if (industry && ['software_it', 'all'].includes(String(industry))) {
+    args.push('--industry', String(industry))
+  }
+  return args
+}
+
+export function launchScanProcess(options = {}) {
+  if (activeScanChild) {
+    try { activeScanChild.kill('SIGTERM') } catch {}
+    activeScanChild = null
+  }
+
+  const args = buildScanCliArgs(options)
 
   latestScanMatches = []
   Object.assign(scanState, {
