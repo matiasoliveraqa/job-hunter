@@ -1,5 +1,8 @@
 <script setup>
-defineProps({
+import { computed, ref, watch } from 'vue'
+import { t } from '../../i18n/index.js'
+
+const props = defineProps({
   agentStatus: {
     type: Object,
     default: null,
@@ -19,6 +22,126 @@ defineProps({
 })
 
 const emit = defineEmits(['save-config'])
+
+const MODEL_PRESETS = {
+  gemini_api: [
+    { value: '', labelKey: 'profile.sections.aiModelDefaultGemini' },
+    { value: 'gemini-2.5-pro', label: 'gemini-2.5-pro' },
+    { value: 'gemini-2.5-flash', label: 'gemini-2.5-flash' },
+    { value: 'gemini-2.5-flash-lite', label: 'gemini-2.5-flash-lite' },
+    { value: 'gemini-2.0-flash', label: 'gemini-2.0-flash' },
+  ],
+  openai_api: [
+    { value: '', labelKey: 'profile.sections.aiModelDefaultOpenAi' },
+    { value: 'gpt-4.1', label: 'gpt-4.1' },
+    { value: 'gpt-4o', label: 'gpt-4o' },
+    { value: 'gpt-4.1-mini', label: 'gpt-4.1-mini' },
+    { value: 'gpt-4o-mini', label: 'gpt-4o-mini' },
+  ],
+  anthropic_api: [
+    { value: '', labelKey: 'profile.sections.aiModelDefaultAnthropic' },
+    { value: 'claude-sonnet-4-20250514', label: 'claude-sonnet-4-20250514' },
+    { value: 'claude-3-7-sonnet-latest', label: 'claude-3-7-sonnet-latest' },
+    { value: 'claude-3-5-sonnet-20241022', label: 'claude-3-5-sonnet-20241022' },
+    { value: 'claude-3-5-haiku-20241022', label: 'claude-3-5-haiku-20241022' },
+  ],
+  deepseek_api: [
+    { value: '', labelKey: 'profile.sections.aiModelDefaultDeepSeek' },
+    { value: 'deepseek-chat', label: 'deepseek-chat' },
+    { value: 'deepseek-reasoner', label: 'deepseek-reasoner' },
+  ],
+  kimi_api: [
+    { value: '', labelKey: 'profile.sections.aiModelDefaultKimi' },
+    { value: 'moonshot-v1-8k', label: 'moonshot-v1-8k' },
+    { value: 'moonshot-v1-32k', label: 'moonshot-v1-32k' },
+    { value: 'moonshot-v1-128k', label: 'moonshot-v1-128k' },
+  ],
+  agy: [
+    { value: '', labelKey: 'profile.sections.aiModelDefaultCli' },
+    { value: 'gemini-4-neon-medium', label: 'gemini-4-neon-medium' },
+    { value: 'gemini-4-neon-high', label: 'gemini-4-neon-high' },
+    { value: 'gemini-4-carbon-medium', label: 'gemini-4-carbon-medium' },
+    { value: 'claude-sonnet-5-5-medium', label: 'claude-sonnet-5-5-medium' },
+    { value: 'claude-opus-5-5-medium', label: 'claude-opus-5-5-medium' },
+  ],
+  claude: [
+    { value: '', labelKey: 'profile.sections.aiModelDefaultCli' },
+    { value: 'sonnet', label: 'sonnet' },
+    { value: 'opus', label: 'opus' },
+    { value: 'haiku', label: 'haiku' },
+  ],
+  codex: [
+    { value: '', labelKey: 'profile.sections.aiModelDefaultCli' },
+    { value: 'gpt-5-codex', label: 'gpt-5-codex' },
+    { value: 'o4-mini', label: 'o4-mini' },
+    { value: 'gpt-4.1', label: 'gpt-4.1' },
+  ],
+  custom_openai_api: [],
+}
+
+const PROVIDER_MODEL_FIELD = {
+  gemini_api: 'geminiModel',
+  openai_api: 'openaiModel',
+  anthropic_api: 'anthropicModel',
+  deepseek_api: 'deepseekModel',
+  kimi_api: 'kimiModel',
+  agy: 'agyModel',
+  claude: 'claudeModel',
+  codex: 'codexModel',
+  custom_openai_api: 'customOpenAiModel',
+}
+
+const effectiveModelProvider = computed(() => {
+  const pref = props.agentConfig.provider || 'auto'
+  if (pref !== 'auto' && PROVIDER_MODEL_FIELD[pref]) return pref
+  const active = props.agentStatus?.activeProvider
+  if (active && PROVIDER_MODEL_FIELD[active]) return active
+  return 'gemini_api'
+})
+
+const currentModelField = computed(() => PROVIDER_MODEL_FIELD[effectiveModelProvider.value] || 'geminiModel')
+
+const currentPresets = computed(() => {
+  const list = MODEL_PRESETS[effectiveModelProvider.value] || []
+  return list.map((item) => ({
+    value: item.value,
+    label: item.labelKey ? t(item.labelKey) : item.label,
+  }))
+})
+
+const useCustomModelInput = ref(false)
+
+const currentModelValue = computed({
+  get() {
+    return props.agentConfig[currentModelField.value] || ''
+  },
+  set(val) {
+    props.agentConfig[currentModelField.value] = val
+  },
+})
+
+const selectedPreset = computed({
+  get() {
+    const val = currentModelValue.value
+    if (useCustomModelInput.value) return '__custom__'
+    const exists = currentPresets.value.some((p) => p.value === val)
+    return exists ? val : '__custom__'
+  },
+  set(val) {
+    if (val === '__custom__') {
+      useCustomModelInput.value = true
+    } else {
+      useCustomModelInput.value = false
+      currentModelValue.value = val
+    }
+  },
+})
+
+watch(effectiveModelProvider, () => {
+  const val = currentModelValue.value
+  const exists = currentPresets.value.some((p) => p.value === val)
+  useCustomModelInput.value = Boolean(val) && !exists
+})
 </script>
 
 <template>
@@ -63,15 +186,57 @@ const emit = defineEmits(['save-config'])
         </p>
       </div>
 
-      <!-- Provider Select -->
-      <div class="flex flex-col gap-1.5 max-w-md">
-        <label class="text-xs text-on-surface-variant font-medium">{{ $t('profile.sections.aiPreferredProvider') }}</label>
-        <select
-          v-model="agentConfig.provider"
-          class="h-9 px-3 rounded-lg bg-surface-container text-on-surface text-xs border border-border-subtle focus:outline-none focus:border-accent transition-colors cursor-pointer"
-        >
-          <option v-for="opt in providerOptions" :key="opt.value" :value="opt.value">{{ opt.title }}</option>
-        </select>
+      <!-- Provider & Model Select -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs text-on-surface-variant font-medium">{{ $t('profile.sections.aiPreferredProvider') }}</label>
+          <select
+            v-model="agentConfig.provider"
+            class="h-9 px-3 rounded-lg bg-surface-container text-on-surface text-xs border border-border-subtle focus:outline-none focus:border-accent transition-colors cursor-pointer"
+          >
+            <option v-for="opt in providerOptions" :key="opt.value" :value="opt.value">{{ opt.title }}</option>
+          </select>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label class="text-xs text-on-surface-variant font-medium flex items-center justify-between">
+            <span>{{ $t('profile.sections.aiModelLabel') }}</span>
+            <span class="font-mono text-[10px] text-outline">{{ effectiveModelProvider }}</span>
+          </label>
+
+          <select
+            v-if="currentPresets.length"
+            v-model="selectedPreset"
+            class="h-9 px-3 rounded-lg bg-surface-container text-on-surface text-xs font-mono border border-border-subtle focus:outline-none focus:border-accent transition-colors cursor-pointer"
+          >
+            <option v-for="preset in currentPresets" :key="preset.value" :value="preset.value">{{ preset.label }}</option>
+            <option value="__custom__">{{ $t('profile.sections.aiModelCustomOption') }}</option>
+          </select>
+
+          <input
+            v-if="!currentPresets.length || selectedPreset === '__custom__'"
+            v-model="currentModelValue"
+            class="h-9 px-3 rounded-lg bg-surface-container text-on-surface text-xs font-mono border border-border-subtle focus:outline-none focus:border-accent transition-colors"
+            :placeholder="$t('profile.sections.aiModelCustomPlaceholder')"
+            type="text"
+          />
+
+          <p class="text-[11px] text-outline">
+            {{ $t('profile.sections.aiModelHelper') }}
+          </p>
+
+          <label
+            v-if="effectiveModelProvider === 'gemini_api'"
+            class="mt-1 inline-flex items-center gap-2 text-xs text-on-surface-variant cursor-pointer select-none"
+          >
+            <input
+              v-model="agentConfig.geminiDisableThinking"
+              class="rounded border-border-subtle text-accent focus:ring-accent"
+              type="checkbox"
+            />
+            <span>{{ $t('profile.sections.aiGeminiDisableThinking') }}</span>
+          </label>
+        </div>
       </div>
 
       <div class="my-2 border-t border-border-subtle"></div>

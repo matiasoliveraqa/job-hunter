@@ -188,6 +188,15 @@ agentRouter.get('/api/agent/config', async (_req, res) => {
       customOpenAiApiKey: settings.customOpenAiApiKey ? `${settings.customOpenAiApiKey.slice(0, 5)}...${settings.customOpenAiApiKey.slice(-4)}` : '',
       customOpenAiBaseUrl: settings.customOpenAiBaseUrl || '',
       customOpenAiModel: settings.customOpenAiModel || '',
+      geminiModel: settings.geminiModel || '',
+      geminiDisableThinking: settings.geminiDisableThinking !== false,
+      openaiModel: settings.openaiModel || '',
+      anthropicModel: settings.anthropicModel || '',
+      deepseekModel: settings.deepseekModel || '',
+      kimiModel: settings.kimiModel || '',
+      agyModel: settings.agyModel || '',
+      claudeModel: settings.claudeModel || '',
+      codexModel: settings.codexModel || '',
     })
   } catch (err) {
     res.status(500).json({ error: err.message })
@@ -208,6 +217,15 @@ agentRouter.post('/api/agent/config', async (req, res) => {
       customOpenAiApiKey: body.customOpenAiApiKey && !body.customOpenAiApiKey.includes('...') ? body.customOpenAiApiKey : current.customOpenAiApiKey,
       customOpenAiBaseUrl: body.customOpenAiBaseUrl !== undefined ? body.customOpenAiBaseUrl : current.customOpenAiBaseUrl,
       customOpenAiModel: body.customOpenAiModel !== undefined ? body.customOpenAiModel : current.customOpenAiModel,
+      geminiModel: body.geminiModel !== undefined ? body.geminiModel : current.geminiModel,
+      geminiDisableThinking: body.geminiDisableThinking !== undefined ? Boolean(body.geminiDisableThinking) : current.geminiDisableThinking,
+      openaiModel: body.openaiModel !== undefined ? body.openaiModel : current.openaiModel,
+      anthropicModel: body.anthropicModel !== undefined ? body.anthropicModel : current.anthropicModel,
+      deepseekModel: body.deepseekModel !== undefined ? body.deepseekModel : current.deepseekModel,
+      kimiModel: body.kimiModel !== undefined ? body.kimiModel : current.kimiModel,
+      agyModel: body.agyModel !== undefined ? body.agyModel : current.agyModel,
+      claudeModel: body.claudeModel !== undefined ? body.claudeModel : current.claudeModel,
+      codexModel: body.codexModel !== undefined ? body.codexModel : current.codexModel,
     }
     await writeAiSettings(payload)
     const status = await checkAgentStatus()

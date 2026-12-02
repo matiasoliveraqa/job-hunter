@@ -101,7 +101,7 @@ export async function checkCommandAvailable(bin, args = ['--version'], timeoutMs
   })
 }
 
-export async function queryAnthropicApi(prompt, apiKey) {
+export async function queryAnthropicApi(prompt, apiKey, model = 'claude-3-5-sonnet-20241022') {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -110,7 +110,7 @@ export async function queryAnthropicApi(prompt, apiKey) {
       'content-type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'claude-3-5-sonnet-20241022',
+      model: (model || '').trim() || 'claude-3-5-sonnet-20241022',
       max_tokens: 4096,
       messages: [{ role: 'user', content: prompt }],
     }),
@@ -154,24 +154,32 @@ export async function queryOpenAiCompatibleApi({ prompt, apiKey, baseUrl, model 
   return data.choices?.[0]?.message?.content || ''
 }
 
-export async function queryGeminiApi(prompt, apiKey) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`
+export async function queryGeminiApi(prompt, apiKey, model = 'gemini-2.5-flash', { disableThinking = true } = {}) {
+  const cleanModel = (model || '').trim() || 'gemini-2.5-flash'
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(apiKey)}`
+  const payload = {
+    contents: [{ parts: [{ text: prompt }] }],
+  }
+  const mLow = cleanModel.toLowerCase()
+  if (disableThinking !== false && mLow.includes('2.5') && mLow.includes('flash')) {
+    payload.generationConfig = { thinkingConfig: { thinkingBudget: 0 } }
+  }
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-    }),
+    body: JSON.stringify(payload),
   })
   if (!res.ok) {
     const errText = await res.text()
     throw new Error(`Error Google Gemini API (${res.status}): ${errText}`)
   }
   const data = await res.json()
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || ''
+  const parts = data.candidates?.[0]?.content?.parts || []
+  const answerPart = parts.find((p) => !p.thought && p.text) || parts[0]
+  return answerPart?.text || ''
 }
 
-export async function queryClaude(prompt) {
+export async function queryClaude(prompt, model = '') {
   const bin = process.env.CLAUDE_BIN || 'claude'
   const args = [
     '-p',
@@ -179,23 +187,32 @@ export async function queryClaude(prompt) {
     '--tools', '',
     '--no-session-persistence',
   ]
+  if (model && model.trim()) {
+    args.push('--model', model.trim())
+  }
   return runTextCommand(bin, args, prompt)
 }
 
-export async function queryAgy(prompt) {
+export async function queryAgy(prompt, model = '') {
   const bin = process.env.AGY_BIN || 'agy'
   const args = [
     '--output-format', 'text',
     '--disable-slash-commands',
     '--dangerously-skip-permissions',
-    '-p',
-    prompt,
   ]
+  if (model && model.trim()) {
+    args.push('--model', model.trim())
+  }
+  args.push('-p', prompt)
   return runTextCommand(bin, args)
 }
 
-export async function queryCodex(prompt) {
+export async function queryCodex(prompt, model = '') {
   const bin = process.env.CODEX_BIN || 'codex'
-  const args = ['exec', '--no-tools', prompt]
+  const args = ['exec', '--no-tools']
+  if (model && model.trim()) {
+    args.push('--model', model.trim())
+  }
+  args.push(prompt)
   return runTextCommand(bin, args)
 }
