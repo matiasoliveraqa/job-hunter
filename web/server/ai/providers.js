@@ -14,15 +14,36 @@ import {
 
 export const AI_SETTINGS_FILE = path.join(ROOT, 'config', 'ai_settings.json')
 
-export async function readAiSettings() {
-  try {
-    if (existsSync(AI_SETTINGS_FILE)) {
-      return JSON.parse(await fs.readFile(AI_SETTINGS_FILE, 'utf-8'))
-    }
-  } catch (e) {
-    console.warn('[AI Settings] Failed to read ai_settings.json:', e.message)
+export const DEFAULT_MODELS = {
+  gemini_api: 'gemini-2.5-flash',
+  openai_api: 'gpt-4o',
+  anthropic_api: 'claude-3-5-sonnet-20241022',
+  deepseek_api: 'deepseek-chat',
+  kimi_api: 'moonshot-v1-8k',
+  custom_openai_api: 'gpt-4o',
+  agy: '',
+  claude: '',
+  codex: '',
+}
+
+export function resolveProviderModel(provider, settings = {}) {
+  const map = {
+    gemini_api: settings.geminiModel || process.env.GEMINI_MODEL || '',
+    openai_api: settings.openaiModel || process.env.OPENAI_MODEL || '',
+    anthropic_api: settings.anthropicModel || process.env.ANTHROPIC_MODEL || '',
+    deepseek_api: settings.deepseekModel || process.env.DEEPSEEK_MODEL || '',
+    kimi_api: settings.kimiModel || process.env.KIMI_MODEL || '',
+    custom_openai_api: settings.customOpenAiModel || process.env.CUSTOM_OPENAI_MODEL || '',
+    agy: settings.agyModel || process.env.AGY_MODEL || '',
+    claude: settings.claudeModel || process.env.CLAUDE_MODEL || '',
+    codex: settings.codexModel || process.env.CODEX_MODEL || '',
   }
-  return {
+  const val = String(map[provider] || '').trim()
+  return val || DEFAULT_MODELS[provider] || ''
+}
+
+export async function readAiSettings() {
+  const defaults = {
     provider: 'auto',
     anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
     openaiApiKey: process.env.OPENAI_API_KEY || '',
@@ -32,22 +53,52 @@ export async function readAiSettings() {
     customOpenAiApiKey: process.env.CUSTOM_OPENAI_API_KEY || '',
     customOpenAiBaseUrl: process.env.CUSTOM_OPENAI_BASE_URL || '',
     customOpenAiModel: process.env.CUSTOM_OPENAI_MODEL || '',
+    geminiModel: process.env.GEMINI_MODEL || '',
+    geminiDisableThinking: true,
+    openaiModel: process.env.OPENAI_MODEL || '',
+    anthropicModel: process.env.ANTHROPIC_MODEL || '',
+    deepseekModel: process.env.DEEPSEEK_MODEL || '',
+    kimiModel: process.env.KIMI_MODEL || '',
+    agyModel: process.env.AGY_MODEL || '',
+    claudeModel: process.env.CLAUDE_MODEL || '',
+    codexModel: process.env.CODEX_MODEL || '',
   }
+  try {
+    if (existsSync(AI_SETTINGS_FILE)) {
+      const parsed = JSON.parse(await fs.readFile(AI_SETTINGS_FILE, 'utf-8'))
+      return { ...defaults, ...parsed }
+    }
+  } catch (e) {
+    console.warn('[AI Settings] Failed to read ai_settings.json:', e.message)
+  }
+  return defaults
 }
 
 export async function writeAiSettings(settings) {
   const current = await readAiSettings()
+  const trimOpt = (val, fallback) => (val !== undefined ? String(val || '').trim() : (fallback || ''))
   const updated = {
     ...current,
     provider: settings.provider || current.provider || 'auto',
-    anthropicApiKey: settings.anthropicApiKey !== undefined ? settings.anthropicApiKey.trim() : (current.anthropicApiKey || ''),
-    openaiApiKey: settings.openaiApiKey !== undefined ? settings.openaiApiKey.trim() : (current.openaiApiKey || ''),
-    geminiApiKey: settings.geminiApiKey !== undefined ? settings.geminiApiKey.trim() : (current.geminiApiKey || ''),
-    deepseekApiKey: settings.deepseekApiKey !== undefined ? settings.deepseekApiKey.trim() : (current.deepseekApiKey || ''),
-    kimiApiKey: settings.kimiApiKey !== undefined ? settings.kimiApiKey.trim() : (current.kimiApiKey || ''),
-    customOpenAiApiKey: settings.customOpenAiApiKey !== undefined ? settings.customOpenAiApiKey.trim() : (current.customOpenAiApiKey || ''),
-    customOpenAiBaseUrl: settings.customOpenAiBaseUrl !== undefined ? settings.customOpenAiBaseUrl.trim() : (current.customOpenAiBaseUrl || ''),
-    customOpenAiModel: settings.customOpenAiModel !== undefined ? settings.customOpenAiModel.trim() : (current.customOpenAiModel || ''),
+    anthropicApiKey: trimOpt(settings.anthropicApiKey, current.anthropicApiKey),
+    openaiApiKey: trimOpt(settings.openaiApiKey, current.openaiApiKey),
+    geminiApiKey: trimOpt(settings.geminiApiKey, current.geminiApiKey),
+    deepseekApiKey: trimOpt(settings.deepseekApiKey, current.deepseekApiKey),
+    kimiApiKey: trimOpt(settings.kimiApiKey, current.kimiApiKey),
+    customOpenAiApiKey: trimOpt(settings.customOpenAiApiKey, current.customOpenAiApiKey),
+    customOpenAiBaseUrl: trimOpt(settings.customOpenAiBaseUrl, current.customOpenAiBaseUrl),
+    customOpenAiModel: trimOpt(settings.customOpenAiModel, current.customOpenAiModel),
+    geminiModel: trimOpt(settings.geminiModel, current.geminiModel),
+    geminiDisableThinking: settings.geminiDisableThinking !== undefined
+      ? Boolean(settings.geminiDisableThinking)
+      : (current.geminiDisableThinking !== false),
+    openaiModel: trimOpt(settings.openaiModel, current.openaiModel),
+    anthropicModel: trimOpt(settings.anthropicModel, current.anthropicModel),
+    deepseekModel: trimOpt(settings.deepseekModel, current.deepseekModel),
+    kimiModel: trimOpt(settings.kimiModel, current.kimiModel),
+    agyModel: trimOpt(settings.agyModel, current.agyModel),
+    claudeModel: trimOpt(settings.claudeModel, current.claudeModel),
+    codexModel: trimOpt(settings.codexModel, current.codexModel),
   }
   const configDir = path.dirname(AI_SETTINGS_FILE)
   if (!existsSync(configDir)) {
@@ -152,11 +203,13 @@ export async function checkAgentStatus() {
   }
 
   const connected = activeId !== 'none'
+  const activeModel = activeId !== 'none' ? resolveProviderModel(activeId, settings) : ''
 
   return {
     connected,
     activeProvider: activeId,
-    activeProviderName: activeName,
+    activeProviderName: activeModel ? `${activeName} (${activeModel})` : activeName,
+    activeModel,
     preferredProvider: pref,
     providers,
     baseCv,
@@ -168,6 +221,7 @@ export async function queryIsolatedModel(prompt, preferredProvider = 'auto') {
   const provider = preferredProvider === 'auto'
     ? (settings.provider || process.env.AGENT_PROVIDER || 'auto')
     : preferredProvider
+  const disableThinking = settings.geminiDisableThinking !== false
 
   if (provider === 'deepseek_api') {
     if (!settings.deepseekApiKey) throw new Error('No hay clave de DeepSeek API configurada')
@@ -175,7 +229,7 @@ export async function queryIsolatedModel(prompt, preferredProvider = 'auto') {
       prompt,
       apiKey: settings.deepseekApiKey,
       baseUrl: 'https://api.deepseek.com/v1',
-      model: 'deepseek-chat',
+      model: resolveProviderModel('deepseek_api', settings),
     })
   }
 
@@ -185,7 +239,7 @@ export async function queryIsolatedModel(prompt, preferredProvider = 'auto') {
       prompt,
       apiKey: settings.kimiApiKey,
       baseUrl: 'https://api.moonshot.cn/v1',
-      model: 'moonshot-v1-8k',
+      model: resolveProviderModel('kimi_api', settings),
     })
   }
 
@@ -195,13 +249,13 @@ export async function queryIsolatedModel(prompt, preferredProvider = 'auto') {
       prompt,
       apiKey: settings.customOpenAiApiKey,
       baseUrl: settings.customOpenAiBaseUrl,
-      model: settings.customOpenAiModel || 'gpt-4o',
+      model: resolveProviderModel('custom_openai_api', settings),
     })
   }
 
   if (provider === 'anthropic_api') {
     if (!settings.anthropicApiKey) throw new Error('No hay clave de Anthropic API configurada')
-    return queryAnthropicApi(prompt, settings.anthropicApiKey)
+    return queryAnthropicApi(prompt, settings.anthropicApiKey, resolveProviderModel('anthropic_api', settings))
   }
   if (provider === 'openai_api') {
     if (!settings.openaiApiKey) throw new Error('No hay clave de OpenAI API configurada')
@@ -209,39 +263,39 @@ export async function queryIsolatedModel(prompt, preferredProvider = 'auto') {
       prompt,
       apiKey: settings.openaiApiKey,
       baseUrl: 'https://api.openai.com/v1',
-      model: 'gpt-4o',
+      model: resolveProviderModel('openai_api', settings),
     })
   }
   if (provider === 'gemini_api') {
     if (!settings.geminiApiKey) throw new Error('No hay clave de Google Gemini API configurada')
-    return queryGeminiApi(prompt, settings.geminiApiKey)
+    return queryGeminiApi(prompt, settings.geminiApiKey, resolveProviderModel('gemini_api', settings), { disableThinking })
   }
 
   if (provider === 'agy') {
     try {
-      return await queryAgy(prompt)
+      return await queryAgy(prompt, resolveProviderModel('agy', settings))
     } catch {
-      return queryClaude(prompt)
+      return queryClaude(prompt, resolveProviderModel('claude', settings))
     }
   }
 
   if (provider === 'codex') {
     try {
-      return await queryCodex(prompt)
+      return await queryCodex(prompt, resolveProviderModel('codex', settings))
     } catch {
       try {
-        return await queryClaude(prompt)
+        return await queryClaude(prompt, resolveProviderModel('claude', settings))
       } catch {
-        return queryAgy(prompt)
+        return queryAgy(prompt, resolveProviderModel('agy', settings))
       }
     }
   }
 
   if (provider === 'claude') {
     try {
-      return await queryClaude(prompt)
+      return await queryClaude(prompt, resolveProviderModel('claude', settings))
     } catch {
-      return queryAgy(prompt)
+      return queryAgy(prompt, resolveProviderModel('agy', settings))
     }
   }
 
@@ -252,7 +306,7 @@ export async function queryIsolatedModel(prompt, preferredProvider = 'auto') {
         prompt,
         apiKey: settings.deepseekApiKey,
         baseUrl: 'https://api.deepseek.com/v1',
-        model: 'deepseek-chat',
+        model: resolveProviderModel('deepseek_api', settings),
       })
     } catch (e) { console.warn('[Auto] DeepSeek API failed:', e.message) }
   }
@@ -263,7 +317,7 @@ export async function queryIsolatedModel(prompt, preferredProvider = 'auto') {
         prompt,
         apiKey: settings.kimiApiKey,
         baseUrl: 'https://api.moonshot.cn/v1',
-        model: 'moonshot-v1-8k',
+        model: resolveProviderModel('kimi_api', settings),
       })
     } catch (e) { console.warn('[Auto] Kimi API failed:', e.message) }
   }
@@ -274,13 +328,15 @@ export async function queryIsolatedModel(prompt, preferredProvider = 'auto') {
         prompt,
         apiKey: settings.customOpenAiApiKey,
         baseUrl: settings.customOpenAiBaseUrl,
-        model: settings.customOpenAiModel || 'gpt-4o',
+        model: resolveProviderModel('custom_openai_api', settings),
       })
     } catch (e) { console.warn('[Auto] Custom OpenAI API failed:', e.message) }
   }
 
   if (settings.anthropicApiKey && settings.anthropicApiKey.startsWith('sk-ant-')) {
-    try { return await queryAnthropicApi(prompt, settings.anthropicApiKey) } catch (e) { console.warn('[Auto] Anthropic API failed:', e.message) }
+    try {
+      return await queryAnthropicApi(prompt, settings.anthropicApiKey, resolveProviderModel('anthropic_api', settings))
+    } catch (e) { console.warn('[Auto] Anthropic API failed:', e.message) }
   }
   if (settings.openaiApiKey && settings.openaiApiKey.startsWith('sk-')) {
     try {
@@ -288,27 +344,25 @@ export async function queryIsolatedModel(prompt, preferredProvider = 'auto') {
         prompt,
         apiKey: settings.openaiApiKey,
         baseUrl: 'https://api.openai.com/v1',
-        model: 'gpt-4o',
+        model: resolveProviderModel('openai_api', settings),
       })
     } catch (e) { console.warn('[Auto] OpenAI API failed:', e.message) }
   }
   if (settings.geminiApiKey && settings.geminiApiKey.length > 15) {
-    try { return await queryGeminiApi(prompt, settings.geminiApiKey) } catch (e) { console.warn('[Auto] Gemini API failed:', e.message) }
+    try {
+      return await queryGeminiApi(prompt, settings.geminiApiKey, resolveProviderModel('gemini_api', settings), { disableThinking })
+    } catch (e) { console.warn('[Auto] Gemini API failed:', e.message) }
   }
 
-  const isAntigravity = Boolean(
-    process.env.ANTIGRAVITY_AGENT ||
-    process.env.ANTIGRAVITY_LS_VERSION ||
-    process.env.ANTIGRAVITY_LS_ADDRESS
-  )
+  const cliCalls = [
+    () => queryAgy(prompt, resolveProviderModel('agy', settings)),
+    () => queryClaude(prompt, resolveProviderModel('claude', settings)),
+    () => queryCodex(prompt, resolveProviderModel('codex', settings)),
+  ]
 
-  const cliFns = isAntigravity
-    ? [queryAgy, queryClaude, queryCodex]
-    : [queryAgy, queryClaude, queryCodex]
-
-  for (const fn of cliFns) {
+  for (const fn of cliCalls) {
     try {
-      return await fn(prompt)
+      return await fn()
     } catch {}
   }
 

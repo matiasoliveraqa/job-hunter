@@ -364,6 +364,57 @@ test('Web server host authorization and API endpoints', async (t) => {
     assert.ok(!sanitized.includes('--industry'))
   })
 
+  await t.test('POST and GET /api/agent/config persist provider models and geminiDisableThinking', async () => {
+    const { AI_SETTINGS_FILE, resolveProviderModel } = await import('../server/ai/providers.js')
+    const fsPromises = await import('node:fs/promises')
+    const { existsSync } = await import('node:fs')
+    const hadOriginal = existsSync(AI_SETTINGS_FILE)
+    const originalContent = hadOriginal ? await fsPromises.readFile(AI_SETTINGS_FILE, 'utf-8') : null
+
+    try {
+      const saveRes = await makeRequest({
+        port,
+        path: '/api/agent/config',
+        method: 'POST',
+        headers: {
+          host: `127.0.0.1:${port}`,
+          'content-type': 'application/json',
+        },
+        body: {
+          provider: 'gemini_api',
+          geminiModel: 'gemini-2.5-pro',
+          geminiDisableThinking: false,
+          agyModel: 'gemini-4-neon-medium',
+          claudeModel: 'sonnet',
+        },
+      })
+      assert.strictEqual(saveRes.status, 200)
+      assert.strictEqual(saveRes.json?.ok, true)
+
+      const getRes = await makeRequest({
+        port,
+        path: '/api/agent/config',
+        headers: { host: `127.0.0.1:${port}` },
+      })
+      assert.strictEqual(getRes.status, 200)
+      assert.strictEqual(getRes.json?.provider, 'gemini_api')
+      assert.strictEqual(getRes.json?.geminiModel, 'gemini-2.5-pro')
+      assert.strictEqual(getRes.json?.geminiDisableThinking, false)
+      assert.strictEqual(getRes.json?.agyModel, 'gemini-4-neon-medium')
+      assert.strictEqual(getRes.json?.claudeModel, 'sonnet')
+
+      assert.strictEqual(resolveProviderModel('gemini_api', { geminiModel: 'gemini-2.5-pro' }), 'gemini-2.5-pro')
+      assert.strictEqual(resolveProviderModel('gemini_api', {}), 'gemini-2.5-flash')
+      assert.strictEqual(resolveProviderModel('agy', { agyModel: 'gemini-4-neon-medium' }), 'gemini-4-neon-medium')
+    } finally {
+      if (hadOriginal && originalContent !== null) {
+        await fsPromises.writeFile(AI_SETTINGS_FILE, originalContent, 'utf-8')
+      } else if (existsSync(AI_SETTINGS_FILE)) {
+        await fsPromises.unlink(AI_SETTINGS_FILE)
+      }
+    }
+  })
+
   await t.test('POST /api/scan/stop safely terminates any active scan', async () => {
     const res = await makeRequest({
       port,
