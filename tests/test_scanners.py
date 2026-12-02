@@ -785,6 +785,124 @@ async def test_greenhouse_scanner_filters_non_it_and_form_residency_lock():
     assert postings[0].url.endswith("/101")
 
 
+async def test_greenhouse_offices_and_boilerplate_do_not_bypass_work_mode_or_region():
+    from src.scanners.greenhouse import GreenhouseScanner
+
+    class _MockResp:
+        def __init__(self, status, payload):
+            self.status = status
+            self._payload = payload
+
+        async def json(self):
+            return self._payload
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+    class _MockSession:
+        def get(self, url, timeout=None):
+            if "questions=true" in url:
+                return _MockResp(200, {"questions": []})
+            return _MockResp(200, {
+                "jobs": [
+                    {
+                        "id": 201,
+                        "title": "Ubuntu Linux Kernel Test Engineer",
+                        "location": {"name": "Home Based - APAC; Office Based - Beijing, China; Office Based - Taipei, Taiwan"},
+                        "departments": [{"name": "Devices Engineering"}],
+                        "offices": [{"name": "Home Based - Worldwide", "location": None}],
+                        "content": "<p>Collaborate with a globally distributed team. This role will be based remotely in the APAC region. Linux, Git, CI/CD, Python.</p>",
+                    },
+                    {
+                        "id": 202,
+                        "title": "Kernel Build Automation Engineer - Ubuntu Linux",
+                        "location": {"name": "Home based - EMEA"},
+                        "departments": [{"name": "Devices Engineering"}],
+                        "offices": [{"name": "Home Based - Worldwide", "location": None}],
+                        "content": "<p>Globally distributed engineering team using Python, CI/CD, Git, software build pipelines.</p>",
+                    },
+                    {
+                        "id": 203,
+                        "title": "AI-Native QA Automation Engineer",
+                        "location": {"name": "South Africa/Bulgaria/Poland/ Spain"},
+                        "departments": [{"name": "Technology"}],
+                        "offices": [{"name": "Remote", "location": None}],
+                        "content": "<p>Partners include Corpay, Worldpay, Deel, and Flywire. Playwright, API, CI/CD.</p>",
+                    },
+                    {
+                        "id": 204,
+                        "title": "Senior AI Systems Quality Engineer",
+                        "location": {"name": "United States"},
+                        "departments": [{"name": "Engineering"}],
+                        "offices": [{"name": "US/ Remote", "location": "Boston, Massachusetts, United States"}],
+                        "content": "<p>Work from anywhere flexibility. Software testing, Playwright, REST API, SQL.</p>",
+                    },
+                ]
+            })
+
+    scanner = GreenhouseScanner()
+    roles = ["QA", "QA Automation", "Test Engineer", "Automation Engineer", "Quality Engineer"]
+    postings = await scanner.scan_company(
+        _MockSession(),
+        "canonical-like",
+        role_keywords=roles,
+        location_keywords=["remote", "latam", "global"],
+        geo_scope="latam",
+        work_modes=["remote"],
+        remote_eligibility="include_unspecified",
+        industry="software_it",
+    )
+    assert postings == []
+
+    # Direct filter regression checks for boilerplate phrases on foreign-locked Ashby locations
+    assert scanner.matches_location(
+        "QA Engineer - Core Database (remote)",
+        "EMEA",
+        ["remote", "latam"],
+        description="ClickHouse is a globally distributed company and remote-friendly.",
+        geo_scope="latam",
+        work_modes=["remote"],
+    ) is False
+    assert scanner.matches_location(
+        "Sr. QA Automation Engineer",
+        "Los Angeles, California, United States (Remote)",
+        ["remote", "latam"],
+        description="Lead QA across onsite and offshore teams for our B2B brands.",
+        geo_scope="latam",
+        work_modes=["remote"],
+    ) is False
+    assert scanner.matches_location(
+        "QA Automation Engineer",
+        "Japan (Remote)",
+        ["remote", "latam"],
+        description="This isn't a passport-optional, work-from-anywhere-on-Earth kind of remote.",
+        geo_scope="latam",
+        work_modes=["remote"],
+    ) is False
+    assert scanner.matches_industry(
+        "Accounting Automation Engineer",
+        department="Finance",
+        description="Automate accounting ledgers and invoices.",
+        industry="software_it",
+    ) is False
+    # Legitimate cross-border LATAM role still passes even when primary ATS location lists one LATAM country
+    assert scanner.matches_location(
+        "Senior QA Automation Engineer",
+        "Mexico (Remote)",
+        ["remote", "latam"],
+        description="Full-time independent contractor engagement for candidates based in Latin America or the Caribbean.",
+        geo_scope="latam",
+        work_modes=["remote"],
+    ) is True
+    # detect_work_mode recognizes 'Office Based' (space) as onsite and 'Home based' as remote
+    assert scanner.detect_work_mode("Test Engineer", "Home Based - APAC; Office Based - Beijing, China") == "onsite"
+    assert scanner.detect_work_mode("QA Engineer", "South Africa/Bulgaria/Poland/ Spain") == "onsite"
+    assert scanner.detect_work_mode("QA Engineer", "Home based - EMEA") == "remote"
+
+
 
 
 
