@@ -65,7 +65,7 @@ REMOTE_FILLER_RE = re.compile(
 
 # Reject explicit on-site and in-office jobs immediately
 ONSITE_RE = re.compile(
-    r"\b(onsite|on-site|in-office|presencial|office-based)\b",
+    r"\b(onsite|on-site|in[\s-]+office|presencial|office[\s-]+based)\b",
     re.IGNORECASE,
 )
 
@@ -138,9 +138,9 @@ RESIDENCY_RESTRICTION_RE = re.compile(
     r"(?:"
     r"state\s+of\s+residence\s+within\s+the\s+united\s+states|"
     r"which\s+(?:u\.?\s?s\.?\s+)?state\s+(?:do\s+you\s+|are\s+you\s+)?(?:reside|located|live|based)|"
-    r"(?:must\s+(?:be\s+)?(?:reside|residing|live|living|located|based)\s+(?:in|within))\s+(?:the\s+)?(?:united\s+states|usa|uk|united\s+kingdom|canada|europe|eu|european\s+union|germany|france|spain|australia|brazil|brasil|mexico|m[eé]xico|argentina|colombia|chile|india|north\s+america|\bu\.?\s?s\.?(?!\w))|"
-    r"(?:candidates?|applicants?|employees?)\s+(?:who\s+)?(?:must\s+(?:be\s+)?)?(?:reside|residing|live|living|located|based)\s+(?:in|within)\s+(?:the\s+)?(?:united\s+states|usa|uk|united\s+kingdom|canada|europe|eu|european\s+union|germany|france|spain|australia|brazil|brasil|mexico|m[eé]xico|argentina|colombia|chile|india|north\s+america|\bu\.?\s?s\.?(?!\w))|"
-    r"(?:role|position|job|opportunity)\s+(?:requires\s+(?:you\s+to\s+be\s+)?(?:located|based|residing|living)\s+(?:in|within)|is\s+(?:only\s+)?open\s+to\s+(?:candidates\s+(?:in|based\s+in|located\s+in)|applicants\s+(?:in|based\s+in|located\s+in))?)\s+(?:the\s+)?(?:united\s+states|usa|uk|united\s+kingdom|canada|europe|eu|european\s+union|australia|brazil|brasil|mexico|m[eé]xico|\bu\.?\s?s\.?(?!\w))|"
+    r"(?:must\s+(?:be\s+)?(?:reside|residing|live|living|located|based)\s+(?:remotely\s+)?(?:in|within))\s+(?:the\s+)?(?:united\s+states|usa|uk|united\s+kingdom|canada|europe|eu|european\s+union|emea|apac|germany|france|spain|australia|brazil|brasil|mexico|m[eé]xico|argentina|colombia|chile|india|north\s+america|\bu\.?\s?s\.?(?!\w))|"
+    r"(?:candidates?|applicants?|employees?)\s+(?:who\s+)?(?:must\s+(?:be\s+)?)?(?:reside|residing|live|living|located|based)\s+(?:remotely\s+)?(?:in|within)\s+(?:the\s+)?(?:united\s+states|usa|uk|united\s+kingdom|canada|europe|eu|european\s+union|emea|apac|germany|france|spain|australia|brazil|brasil|mexico|m[eé]xico|argentina|colombia|chile|india|north\s+america|\bu\.?\s?s\.?(?!\w))|"
+    r"(?:role|position|job|opportunity)\s+(?:(?:will\s+be|is)\s+(?:located|based)\s+(?:remotely\s+)?(?:in|within)|requires\s+(?:you\s+to\s+be\s+)?(?:located|based|residing|living)\s+(?:in|within)|is\s+(?:only\s+)?open\s+to\s+(?:candidates\s+(?:in|based\s+in|located\s+in)|applicants\s+(?:in|based\s+in|located\s+in))?)\s+(?:the\s+)?(?:united\s+states|usa|uk|united\s+kingdom|canada|europe|eu|european\s+union|emea|apac|australia|brazil|brasil|mexico|m[eé]xico|\bu\.?\s?s\.?(?!\w))|"
     r"only\s+(?:hiring|open\s+to\s+candidates|able\s+to\s+hire|consider(?:ing)?\s+candidates)\b|"
     r"residir\s+(?:en|no)\s+(?:brasil|brazil|m[eé]xico|mexico|argentina|colombia|chile|per[uú]|espa[nñ]a)|"
     r"contrato\s+clt|regime\s+clt|vaga\s+exclusiva\s+para\s+residentes|"
@@ -149,7 +149,7 @@ RESIDENCY_RESTRICTION_RE = re.compile(
     r"(?:active\s+)?(?:secret|top\s+secret|ts/sci|security)\s+clearance\s+(?:is\s+)?required|"
     r"\bu\.?\s?s\.?(?!\w)\s+citizenship\s+(?:is\s+)?required|"
     r"\b(?:anywhere|everywhere)\s+in\s+(?:the\s+)?(?:united\s+states|usa|\bu\.?\s?s\.?(?!\w))|"
-    r"\b(?:united\s+states|usa|\bu\.?\s?s\.?(?!\w)|canada|uk|united\s+kingdom|eu|europe|australia|india|brazil|brasil|mexico)\s+(?:only|residents?\s+only|based\s+candidates\s+only|citizens?\s+only)\b|"
+    r"\b(?:united\s+states|usa|\bu\.?\s?s\.?(?!\w)|canada|uk|united\s+kingdom|eu|europe|emea|apac|australia|india|brazil|brasil|mexico)\s+(?:only|residents?\s+only|based\s+candidates\s+only|citizens?\s+only)\b|"
     r"\b(?:open|available)\s+(?:only\s+to|to)\s+(?:candidates|applicants)\s+(?:based|located|residing)\s+in\s+(?:the\s+)?(?:united\s+states|usa|canada|uk|united\s+kingdom|europe|eu|\bu\.?\s?s\.?(?!\w))|"
     r"\b(?:remote\s+within\s+(?:the\s+)?(?:united\s+states|usa|canada|uk|united\s+kingdom|europe|eu|\bu\.?\s?s\.?(?!\w)))|"
     r"\b(?:remote\s*[-–,/|]\s*(?:anywhere\s+in\s+(?:the\s+)?(?:united\s+states|usa|\bu\.?\s?s\.?(?!\w))|\(?us\s+only\)?))|"
@@ -178,17 +178,15 @@ FORM_RESIDENCY_RESTRICTION_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Explicit cross-border / international remote hiring signals in descriptions
+# Explicit cross-border / international remote hiring signals in descriptions.
+# Avoids matching generic company boilerplate ('globally distributed team', client 'Deel', 'offshore teams', benefits 'work from anywhere').
 CROSS_BORDER_GLOBAL_RE = re.compile(
     r"\b("
     r"worldwide\s+remote|global\s+remote|remote\s+worldwide|remote\s+globally|"
-    r"work\s+from\s+anywhere|anywhere\s+in\s+the\s+world|"
-    r"hire\s+globally|hiring\s+globally|hiring\s+contractors?\s+globally|"
-    r"globally\s+distributed|international\s+remote|"
-    r"international\s+contractor|global\s+contractor|remote\s+contractor|"
-    r"b2b\s+contract(?:or)?|employer\s+of\s+record|\beor\b|"
-    r"\bdeel\b|remote\.com|oyster\s*hr|"
-    r"nearshore|offshore"
+    r"hire\s+globally|hiring\s+globally|hiring\s+internationally|hiring\s+contractors?\s+globally|"
+    r"international\s+remote|international\s+contractors?|global\s+contractors?|"
+    r"b2b\s+contract(?:ors?)?|employer\s+of\s+record|"
+    r"(?:hire|hiring|employed|contracted|paid)\s+(?:via|through|using)\s+(?:an?\s+)?(?:eor|deel|remote\.com|oyster(?:\s*hr)?)"
     r")\b",
     re.IGNORECASE,
 )
@@ -557,7 +555,7 @@ NON_IT_TITLE_OR_DEPT_RE = re.compile(
     # Non-tech Business / Call Center / Finance Compliance / Data Rating
     r"call\s+center|contact\s+center|call\s+quality|call\s+monitoring|"
     r"customer\s+service\s+quality|customer\s+support\s+quality|customer\s+success|"
-    r"mortgage|underwriting|loan\s+quality|financial\s+crimes?|fcc\s+monitoring|"
+    r"mortgage|underwriting|accounting|loan\s+quality|financial\s+crimes?|fcc\s+monitoring|"
     r"bsa/aml|\baml\b|sanctions|kyc\s+quality|claims\s+quality|billing\s+quality|"
     r"content\s+moderation|linguistic\s+quality|translation\s+quality|"
     r"quality\s+evaluator|data\s+rater"

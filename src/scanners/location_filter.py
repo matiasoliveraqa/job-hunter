@@ -222,7 +222,8 @@ def _matches_hiring_in_terms(text: str, target_patterns: List[str]) -> bool:
     hiring_re = re.compile(
         r"(?:"
         r"(?:open\s+to|hiring|recruiting|looking\s+for|available\s+to|accepting|welcome|seeking)\s+"
-        r"(?:remote\s+)?(?:candidates?|applicants?|engineers?|developers?|talent|contractors?|employees?|team\s+members?|people|folks)?\s*"
+        r"(?:(?:remote|international|independent|global|full[\s-]?time)\s+){0,2}"
+        r"(?:candidates?|applicants?|engineers?|developers?|talent|contractors?|employees?|team\s+members?|people|folks)?\s*"
         r"(?:who\s+)?(?:are\s+)?(?:based\s+|located\s+|residing\s+|living\s+|working\s+)?(?:in|from|across|throughout|within)\s+"
         r"(?:[^.\n;]{0,60}?\b)?(?:" + target_alt + r")\b"
         r"|"
@@ -386,7 +387,7 @@ class ScannerFilterMixin:
 
     def detect_work_mode(self, title: str, location: str, description: str = "") -> str:
         """
-        Detect whether a vacancy is remote, hybrid, or onsite based on title and location.
+        Detect whether a vacancy is remote, hybrid, or onsite based on title and primary location.
         Returns 'hybrid', 'onsite', or 'remote'.
         """
         t_str = (title or "").strip()
@@ -396,13 +397,17 @@ class ScannerFilterMixin:
         if HYBRID_RE.search(t_str) or HYBRID_RE.search(loc_str):
             return "hybrid"
 
-        has_remote = bool(
-            re.search(r"\b(remote|remoto|remota|work\s+from\s+home|wfh|telecommute)\b", combined, re.IGNORECASE)
-            or is_global_remote_location(loc_str)
-        )
         is_explicit_onsite = bool(ONSITE_RE.search(t_str) or ONSITE_RE.search(loc_str))
+        if is_explicit_onsite:
+            return "onsite"
 
-        if is_explicit_onsite or (bool(loc_str) and not has_remote):
+        has_remote = bool(
+            re.search(r"\b(remote|remoto|remota|work\s+from\s+home|wfh|telecommute|home[\s-]+based)\b", combined, re.IGNORECASE)
+            or is_global_remote_location(loc_str)
+            or re.search(r"^\s*(?:latam|latin\s+america|south\s+america|americas)\s*$", loc_str, re.IGNORECASE)
+        )
+
+        if bool(loc_str) and not has_remote:
             return "onsite"
 
         return "remote"
@@ -596,13 +601,10 @@ class ScannerFilterMixin:
         loc_lower = all_locs_joined.lower()
         t_lower = t_str.lower()
 
-        has_remote_indicator = bool(
-            re.search(r"\b(remote|remoto|remota|work\s+from\s+home|wfh|telecommute)\b", combined, re.IGNORECASE)
-            or any(is_global_remote_location(l) for l in all_locs)
-        )
-        is_explicit_onsite = bool(ONSITE_RE.search(t_str) or ONSITE_RE.search(loc_str))
-        is_hybrid = bool(HYBRID_RE.search(t_str) or HYBRID_RE.search(loc_str))
-        is_onsite = is_explicit_onsite or (bool(all_locs) and not has_remote_indicator and not is_hybrid)
+        detected_mode = self.detect_work_mode(t_str, loc_str, desc_str)
+        has_remote_indicator = (detected_mode == "remote")
+        is_hybrid = (detected_mode == "hybrid")
+        is_onsite = (detected_mode == "onsite")
         is_home = bool(home_only_re.search(combined))
         scope = (geo_scope or "").lower().strip()
         clean_countries = expand_country_terms(custom_countries) if custom_countries else []

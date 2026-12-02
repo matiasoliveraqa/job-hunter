@@ -84,14 +84,9 @@ class GreenhouseScanner(BaseScanner):
                     ]
                     department_str = " / ".join(departments)
 
-                    secondary_locs: List[str] = []
-                    for office in (j.get("offices") or []):
-                        if isinstance(office, dict):
-                            for key in ("name", "location"):
-                                val = (office.get(key) or "").strip()
-                                if val and val.lower() != loc_name.lower() and val not in secondary_locs:
-                                    secondary_locs.append(val)
-
+                    # Do not merge Greenhouse `offices` into locations: companies frequently attach
+                    # broad organizational office buckets (e.g. 'Home Based - Worldwide', 'Remote', 'US/ Remote')
+                    # to jobs whose actual `location.name` is restricted to EMEA, APAC, or onsite offices.
                     raw_body = j.get("content") or ""
                     desc_text = f"{title} {raw_body}"
                     if (
@@ -107,7 +102,6 @@ class GreenhouseScanner(BaseScanner):
                             custom_countries=custom_countries,
                             work_modes=work_modes,
                             remote_eligibility=remote_eligibility,
-                            secondary_locations=secondary_locs,
                         )
                     ):
                         if not self.matches_experience(desc_text, max_years_experience):
