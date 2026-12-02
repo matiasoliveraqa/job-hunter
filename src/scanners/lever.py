@@ -7,6 +7,7 @@ import aiohttp
 from src.scanners.base import BaseScanner, format_company_name
 from src.core.models import JobPosting, ATSPlatform
 
+
 class LeverScanner(BaseScanner):
     def __init__(self):
         super().__init__(ATSPlatform.LEVER)
@@ -22,6 +23,8 @@ class LeverScanner(BaseScanner):
         geo_scope: Optional[str] = None,
         custom_countries: Optional[List[str]] = None,
         work_modes: Optional[List[str]] = None,
+        remote_eligibility: str = "include_unspecified",
+        industry: str = "software_it",
     ) -> List[JobPosting]:
         url = f"https://api.lever.co/v0/postings/{company_slug}?mode=json"
         postings: List[JobPosting] = []
@@ -52,25 +55,41 @@ class LeverScanner(BaseScanner):
                         for lst in (j.get("lists") or [])
                         if isinstance(lst, dict)
                     )
-                    desc = (
-                        f"{title} "
+                    raw_body = (
                         f"{j.get('descriptionPlain') or ''} "
                         f"{j.get('description') or ''} "
                         f"{lists_text}"
-                    )
+                    ).strip()
+                    desc = f"{title} {raw_body}"
                     loc = cats.get("location") or ""
-                    if self.matches_keywords(title, role_keywords) and self.matches_location(
-                        title,
-                        loc,
-                        location_keywords,
-                        description=desc,
-                        home_terms=home_terms,
-                        geo_scope=geo_scope,
-                        custom_countries=custom_countries,
-                        work_modes=work_modes,
+                    if wpt == "remote" and "remote" not in loc.lower():
+                        loc = f"{loc} (Remote)".strip() if loc else "Remote"
+
+                    all_locs = [
+                        str(x).strip()
+                        for x in (cats.get("allLocations") or [])
+                        if x and str(x).strip() and str(x).strip().lower() != loc.lower()
+                    ]
+                    department_str = " / ".join(
+                        p for p in (cats.get("department"), cats.get("team")) if p and isinstance(p, str)
+                    )
+
+                    if (
+                        self.matches_keywords(title, role_keywords)
+                        and self.matches_industry(title, department=department_str, description=raw_body, industry=industry)
+                        and self.matches_location(
+                            title,
+                            loc,
+                            location_keywords,
+                            description=raw_body,
+                            home_terms=home_terms,
+                            geo_scope=geo_scope,
+                            custom_countries=custom_countries,
+                            work_modes=work_modes,
+                            remote_eligibility=remote_eligibility,
+                            secondary_locations=all_locs,
+                        )
                     ):
-                        if self.has_residency_restriction(desc, location_keywords, home_terms=home_terms):
-                            continue
                         if not self.matches_experience(desc, max_years_experience):
                             continue
 

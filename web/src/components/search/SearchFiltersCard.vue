@@ -80,6 +80,8 @@ function resetToProfile() {
   props.form.maxYears = 0
   props.form.geoScope = 'latam'
   props.form.countries = []
+  props.form.remoteEligibility = 'include_unspecified'
+  props.form.industry = 'software_it'
   props.form.workModes = ['remote']
   notify(t('search.presets.resetToast'))
 }
@@ -229,8 +231,8 @@ watch(
       </div>
     </div>
 
-    <!-- 2. BLOQUE CENTRAL: 5 PARÁMETROS CLAVE & TOGGLES CON TOOLTIPS -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 py-1">
+    <!-- 2. BLOQUE CENTRAL: PARÁMETROS DE FILTRADO EN DOS FILAS EQUILIBRADAS -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 pt-1">
       <!-- Parámetro 1: Plataformas ATS -->
       <div class="flex flex-col justify-between gap-1.5 p-3 rounded-lg bg-surface-container border border-border-subtle group hover:border-border-muted transition-colors relative">
         <div class="flex items-center justify-between">
@@ -274,49 +276,7 @@ watch(
         </p>
       </div>
 
-      <!-- Parámetro 2: Experiencia Máxima (Default 0 = Sin límite) -->
-      <div class="flex flex-col justify-between gap-1.5 p-3 rounded-lg bg-surface-container border border-border-subtle group hover:border-border-muted transition-colors relative">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-1">
-            <label class="text-[11px] font-medium text-outline uppercase tracking-wider">{{ $t('search.params.maxExp') }}</label>
-            <div class="relative group/tip flex items-center cursor-help">
-              <span class="material-symbols-outlined text-[14px] text-outline hover:text-on-surface">help</span>
-              <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/tip:flex flex-col w-56 p-2 rounded-lg bg-surface-container-highest border border-border-muted shadow-lg z-50 text-[11px] text-on-surface leading-snug pointer-events-none">
-                <div class="font-semibold text-accent mb-0.5 flex items-center gap-1">
-                  <span class="material-symbols-outlined text-[13px]">work_history</span> {{ $t('search.params.yearsLimit') }}
-                </div>
-                {{ $t('search.params.maxExpTip') }}
-              </div>
-            </div>
-          </div>
-          <span class="text-[10px] font-mono text-outline">{{ $t('search.params.rangeExp') }}</span>
-        </div>
-        <div class="flex items-center justify-between pt-0.5">
-          <span class="text-xs text-on-surface-variant font-medium">{{ $t('search.params.upTo') }}</span>
-          <div class="flex items-center gap-2">
-            <input
-              v-model.number="form.maxYears"
-              class="w-14 py-1 text-center font-mono font-medium text-xs bg-surface-card border border-border-muted rounded text-on-surface focus:outline-none focus:border-accent transition-colors shadow-sm"
-              max="15"
-              min="0"
-              type="number"
-            />
-            <span class="text-xs text-outline font-mono">{{ $t('search.params.years') }}</span>
-          </div>
-        </div>
-        <p class="text-[10.5px] leading-tight min-h-[20px] flex items-center">
-          <span v-if="!form.maxYears || form.maxYears === 0" class="text-on-surface-variant flex items-center gap-1">
-            <span class="material-symbols-outlined text-[13px] shrink-0">all_inclusive</span>
-            <span>{{ $t('search.params.discardsNone') }}</span>
-          </span>
-          <span v-else class="text-on-surface-variant flex items-center gap-1">
-            <span class="material-symbols-outlined text-[13px] shrink-0">filter_list</span>
-            <span>{{ $t('search.params.discardsOver', { count: form.maxYears }) }}</span>
-          </span>
-        </p>
-      </div>
-
-      <!-- Parámetro 3: Alcance Territorial -->
+      <!-- Parámetro 2: Residencia / Región -->
       <div class="flex flex-col justify-between gap-1.5 p-3 rounded-lg bg-surface-container border border-border-subtle group hover:border-border-muted transition-colors relative">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-1">
@@ -354,14 +314,92 @@ watch(
             <span class="material-symbols-outlined text-[13px] shrink-0">travel_explore</span>
             <span>{{ $t('search.params.tipLatamNa') }}</span>
           </span>
-          <span v-else class="text-amber-500/95 dark:text-amber-400 font-medium flex items-center gap-1">
+          <span v-else class="text-on-surface-variant flex items-center gap-1">
             <span class="material-symbols-outlined text-[13px] shrink-0">public</span>
             <span>{{ $t('search.params.tipGlobal') }}</span>
           </span>
         </p>
       </div>
 
-      <!-- Parámetro 4: Modalidad de Trabajo (Remoto, Híbrido, Presencial) -->
+      <!-- Parámetro 3: Elegibilidad Remota -->
+      <div class="flex flex-col justify-between gap-1.5 p-3 rounded-lg bg-surface-container border border-border-subtle group hover:border-border-muted transition-colors relative">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-1">
+            <label class="text-[11px] font-medium text-outline uppercase tracking-wider">{{ $t('search.params.remoteEligibility') }}</label>
+            <div class="relative group/tip flex items-center cursor-help">
+              <span class="material-symbols-outlined text-[14px] text-outline hover:text-on-surface">help</span>
+              <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/tip:flex flex-col w-72 p-2.5 rounded-lg bg-surface-container-highest border border-border-muted shadow-lg z-50 text-[11px] text-on-surface leading-snug pointer-events-none">
+                <div class="font-semibold text-accent mb-1 flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[13px]">verified_user</span> {{ $t('search.params.remoteEligibilityTitle') }}
+                </div>
+                <div>{{ $t('search.params.remoteEligibilityTip') }}</div>
+              </div>
+            </div>
+          </div>
+          <span class="text-[10px] font-mono text-outline">{{ $t('search.params.remoteEligibilityTag') }}</span>
+        </div>
+        <div class="pt-0.5">
+          <select
+            v-model="form.remoteEligibility"
+            class="w-full py-1 px-2 text-xs font-medium bg-surface-card border border-border-muted rounded text-on-surface focus:outline-none focus:border-accent transition-colors shadow-sm cursor-pointer"
+          >
+            <option value="include_unspecified">{{ $t('search.params.optEligibilityIncludeUnspecified') }}</option>
+            <option value="strict">{{ $t('search.params.optEligibilityStrict') }}</option>
+          </select>
+        </div>
+        <p class="text-[10.5px] leading-tight min-h-[20px] flex items-center">
+          <span class="text-on-surface-variant flex items-center gap-1">
+            <span class="material-symbols-outlined text-[13px] shrink-0">
+              {{ form.remoteEligibility === 'strict' ? 'verified' : 'wifi_find' }}
+            </span>
+            <span>
+              {{ form.remoteEligibility === 'strict' ? $t('search.params.tipEligibilityStrict') : $t('search.params.tipEligibilityIncludeUnspecified') }}
+            </span>
+          </span>
+        </p>
+      </div>
+
+      <!-- Parámetro 4: Área / Industria -->
+      <div class="flex flex-col justify-between gap-1.5 p-3 rounded-lg bg-surface-container border border-border-subtle group hover:border-border-muted transition-colors relative">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-1">
+            <label class="text-[11px] font-medium text-outline uppercase tracking-wider">{{ $t('search.params.industry') }}</label>
+            <div class="relative group/tip flex items-center cursor-help">
+              <span class="material-symbols-outlined text-[14px] text-outline hover:text-on-surface">help</span>
+              <div class="absolute bottom-full right-0 mb-2 hidden group-hover/tip:flex flex-col w-72 p-2.5 rounded-lg bg-surface-container-highest border border-border-muted shadow-lg z-50 text-[11px] text-on-surface leading-snug pointer-events-none">
+                <div class="font-semibold text-accent mb-1 flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[13px]">category</span> {{ $t('search.params.industryTitle') }}
+                </div>
+                <div>{{ $t('search.params.industryTip') }}</div>
+              </div>
+            </div>
+          </div>
+          <span class="text-[10px] font-mono text-outline">{{ $t('search.params.industryTag') }}</span>
+        </div>
+        <div class="pt-0.5">
+          <select
+            v-model="form.industry"
+            class="w-full py-1 px-2 text-xs font-medium bg-surface-card border border-border-muted rounded text-on-surface focus:outline-none focus:border-accent transition-colors shadow-sm cursor-pointer"
+          >
+            <option value="software_it">{{ $t('search.params.optIndustrySoftwareIt') }}</option>
+            <option value="all">{{ $t('search.params.optIndustryAll') }}</option>
+          </select>
+        </div>
+        <p class="text-[10.5px] leading-tight min-h-[20px] flex items-center">
+          <span class="text-on-surface-variant flex items-center gap-1">
+            <span class="material-symbols-outlined text-[13px] shrink-0">
+              {{ form.industry === 'software_it' ? 'terminal' : 'apps' }}
+            </span>
+            <span>
+              {{ form.industry === 'software_it' ? $t('search.params.tipIndustrySoftwareIt') : $t('search.params.tipIndustryAll') }}
+            </span>
+          </span>
+        </p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pb-1">
+      <!-- Parámetro 5: Modalidad de Trabajo (Remoto, Híbrido, Presencial) -->
       <div class="flex flex-col justify-between gap-1.5 p-3 rounded-lg bg-surface-container border border-border-subtle group hover:border-border-muted transition-colors relative">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-1">
@@ -408,7 +446,49 @@ watch(
         </p>
       </div>
 
-      <!-- Parámetro 5: Anti-CAPTCHA -->
+      <!-- Parámetro 6: Experiencia Máxima (Default 0 = Sin límite) -->
+      <div class="flex flex-col justify-between gap-1.5 p-3 rounded-lg bg-surface-container border border-border-subtle group hover:border-border-muted transition-colors relative">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-1">
+            <label class="text-[11px] font-medium text-outline uppercase tracking-wider">{{ $t('search.params.maxExp') }}</label>
+            <div class="relative group/tip flex items-center cursor-help">
+              <span class="material-symbols-outlined text-[14px] text-outline hover:text-on-surface">help</span>
+              <div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/tip:flex flex-col w-56 p-2 rounded-lg bg-surface-container-highest border border-border-muted shadow-lg z-50 text-[11px] text-on-surface leading-snug pointer-events-none">
+                <div class="font-semibold text-accent mb-0.5 flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[13px]">work_history</span> {{ $t('search.params.yearsLimit') }}
+                </div>
+                {{ $t('search.params.maxExpTip') }}
+              </div>
+            </div>
+          </div>
+          <span class="text-[10px] font-mono text-outline">{{ $t('search.params.rangeExp') }}</span>
+        </div>
+        <div class="flex items-center justify-between pt-0.5">
+          <span class="text-xs text-on-surface-variant font-medium">{{ $t('search.params.upTo') }}</span>
+          <div class="flex items-center gap-2">
+            <input
+              v-model.number="form.maxYears"
+              class="w-14 py-1 text-center font-mono font-medium text-xs bg-surface-card border border-border-muted rounded text-on-surface focus:outline-none focus:border-accent transition-colors shadow-sm"
+              max="15"
+              min="0"
+              type="number"
+            />
+            <span class="text-xs text-outline font-mono">{{ $t('search.params.years') }}</span>
+          </div>
+        </div>
+        <p class="text-[10.5px] leading-tight min-h-[20px] flex items-center">
+          <span v-if="!form.maxYears || form.maxYears === 0" class="text-on-surface-variant flex items-center gap-1">
+            <span class="material-symbols-outlined text-[13px] shrink-0">all_inclusive</span>
+            <span>{{ $t('search.params.discardsNone') }}</span>
+          </span>
+          <span v-else class="text-on-surface-variant flex items-center gap-1">
+            <span class="material-symbols-outlined text-[13px] shrink-0">filter_list</span>
+            <span>{{ $t('search.params.discardsOver', { count: form.maxYears }) }}</span>
+          </span>
+        </p>
+      </div>
+
+      <!-- Parámetro 7: Anti-CAPTCHA -->
       <div class="flex flex-col justify-between gap-1.5 p-3 rounded-lg bg-surface-container border border-border-subtle group hover:border-border-muted transition-colors relative">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-1">

@@ -340,6 +340,30 @@ test('Web server host authorization and API endpoints', async (t) => {
     assert.ok(Array.isArray(res.json?.matches))
   })
 
+  await t.test('buildScanCliArgs forwards remoteEligibility and industry flags safely', async () => {
+    const { buildScanCliArgs } = await import('../server/routes/scan.js')
+    const args = buildScanCliArgs({
+      roles: ['QA', 'SDET'],
+      platforms: ['greenhouse', 'ashby'],
+      geoScope: 'latam',
+      countries: ['Uruguay'],
+      workModes: ['remote'],
+      remoteEligibility: 'strict',
+      industry: 'software_it',
+    })
+    assert.ok(args.includes('--remote-eligibility'))
+    assert.strictEqual(args[args.indexOf('--remote-eligibility') + 1], 'strict')
+    assert.ok(args.includes('--industry'))
+    assert.strictEqual(args[args.indexOf('--industry') + 1], 'software_it')
+
+    const sanitized = buildScanCliArgs({
+      remoteEligibility: 'invalid_value',
+      industry: 'invalid_sector',
+    })
+    assert.ok(!sanitized.includes('--remote-eligibility'))
+    assert.ok(!sanitized.includes('--industry'))
+  })
+
   await t.test('POST /api/scan/stop safely terminates any active scan', async () => {
     const res = await makeRequest({
       port,

@@ -52,6 +52,8 @@ async function loadProfile() {
     form.maxYears = 0
     form.geoScope = 'latam'
     form.countries = []
+    form.remoteEligibility = 'include_unspecified'
+    form.industry = 'software_it'
     form.workModes = ['remote']
 
     await loadExistingApps()

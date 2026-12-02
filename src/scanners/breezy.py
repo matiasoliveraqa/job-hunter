@@ -7,6 +7,7 @@ import aiohttp
 from src.scanners.base import BaseScanner, format_company_name
 from src.core.models import JobPosting, ATSPlatform
 
+
 class BreezyScanner(BaseScanner):
     def __init__(self):
         super().__init__(ATSPlatform.BREEZY)
@@ -22,6 +23,8 @@ class BreezyScanner(BaseScanner):
         geo_scope: Optional[str] = None,
         custom_countries: Optional[List[str]] = None,
         work_modes: Optional[List[str]] = None,
+        remote_eligibility: str = "include_unspecified",
+        industry: str = "software_it",
     ) -> List[JobPosting]:
         url = f"https://{company_slug}.breezy.hr/json"
         postings: List[JobPosting] = []
@@ -41,28 +44,37 @@ class BreezyScanner(BaseScanner):
                     loc_obj = j.get("location") or {}
                     if isinstance(loc_obj, dict):
                         loc_name = loc_obj.get("name") or ""
+                        country_obj = loc_obj.get("country")
+                        country_name = country_obj.get("name") if isinstance(country_obj, dict) else (str(country_obj) if country_obj else "")
+                        if country_name and country_name.lower() not in loc_name.lower():
+                            loc_name = f"{loc_name}, {country_name}".strip(", ")
                         is_remote = loc_obj.get("is_remote", False)
                     else:
                         loc_name = str(loc_obj)
                         is_remote = False
 
                     if is_remote and "remote" not in loc_name.lower():
-                        loc_name = f"{loc_name} (Remote)".strip()
+                        loc_name = f"{loc_name} (Remote)".strip() if loc_name else "Remote"
 
-                    desc = f"{title} {j.get('description', '')}"
+                    department_str = str(j.get("department") or "")
+                    raw_body = j.get("description") or ""
+                    desc = f"{title} {raw_body}"
 
-                    if self.matches_keywords(title, role_keywords) and self.matches_location(
-                        title,
-                        loc_name,
-                        location_keywords,
-                        description=desc,
-                        home_terms=home_terms,
-                        geo_scope=geo_scope,
-                        custom_countries=custom_countries,
-                        work_modes=work_modes,
+                    if (
+                        self.matches_keywords(title, role_keywords)
+                        and self.matches_industry(title, department=department_str, description=raw_body, industry=industry)
+                        and self.matches_location(
+                            title,
+                            loc_name,
+                            location_keywords,
+                            description=raw_body,
+                            home_terms=home_terms,
+                            geo_scope=geo_scope,
+                            custom_countries=custom_countries,
+                            work_modes=work_modes,
+                            remote_eligibility=remote_eligibility,
+                        )
                     ):
-                        if self.has_residency_restriction(desc, location_keywords, home_terms=home_terms):
-                            continue
                         if not self.matches_experience(desc, max_years_experience):
                             continue
 

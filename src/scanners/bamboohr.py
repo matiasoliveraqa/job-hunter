@@ -7,6 +7,7 @@ import aiohttp
 from src.scanners.base import BaseScanner, format_company_name
 from src.core.models import JobPosting, ATSPlatform
 
+
 class BambooHRScanner(BaseScanner):
     def __init__(self):
         super().__init__(ATSPlatform.BAMBOOHR)
@@ -22,6 +23,8 @@ class BambooHRScanner(BaseScanner):
         geo_scope: Optional[str] = None,
         custom_countries: Optional[List[str]] = None,
         work_modes: Optional[List[str]] = None,
+        remote_eligibility: str = "include_unspecified",
+        industry: str = "software_it",
     ) -> List[JobPosting]:
         url = f"https://{company_slug}.bamboohr.com/careers/list"
         postings: List[JobPosting] = []
@@ -60,20 +63,25 @@ class BambooHRScanner(BaseScanner):
                     if is_remote and "remote" not in loc.lower():
                         loc = f"{loc} (Remote)".strip() if loc else "Remote"
 
-                    desc = f"{title} {j.get('description', '')}"
+                    department_str = str(j.get("departmentLabel") or j.get("department") or "")
+                    raw_body = j.get("description") or ""
+                    desc = f"{title} {raw_body}"
 
-                    if self.matches_keywords(title, role_keywords) and self.matches_location(
-                        title,
-                        loc,
-                        location_keywords,
-                        description=desc,
-                        home_terms=home_terms,
-                        geo_scope=geo_scope,
-                        custom_countries=custom_countries,
-                        work_modes=work_modes,
+                    if (
+                        self.matches_keywords(title, role_keywords)
+                        and self.matches_industry(title, department=department_str, description=raw_body, industry=industry)
+                        and self.matches_location(
+                            title,
+                            loc,
+                            location_keywords,
+                            description=raw_body,
+                            home_terms=home_terms,
+                            geo_scope=geo_scope,
+                            custom_countries=custom_countries,
+                            work_modes=work_modes,
+                            remote_eligibility=remote_eligibility,
+                        )
                     ):
-                        if self.has_residency_restriction(desc, location_keywords, home_terms=home_terms):
-                            continue
                         if not self.matches_experience(desc, max_years_experience):
                             continue
 
